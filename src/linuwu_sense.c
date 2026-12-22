@@ -2010,6 +2010,28 @@ static int acer_predator_v4_profile_probe(void *drvdata,
 	return 0;
 }
 
+/* Read the active thermal profile over WMI; the EC offset varies by model. */
+static int acer_get_thermal_profile(u8 *tp)
+{
+	u64 result;
+	acpi_status status;
+
+	/* 23 = get gaming misc setting, 0x0B = platform profile */
+	status = WMI_gaming_execute_u64(23, 0x0B, &result);
+	if (ACPI_FAILURE(status) || (result & 0xff))
+		return -EIO;
+
+	switch ((result >> 8) & 0xff) {
+	case 0x00: *tp = ACER_PREDATOR_V4_THERMAL_PROFILE_QUIET; break;
+	case 0x01: *tp = ACER_PREDATOR_V4_THERMAL_PROFILE_BALANCED; break;
+	case 0x04: *tp = ACER_PREDATOR_V4_THERMAL_PROFILE_PERFORMANCE; break;
+	case 0x05: *tp = ACER_PREDATOR_V4_THERMAL_PROFILE_TURBO; break;
+	case 0x06: *tp = ACER_PREDATOR_V4_THERMAL_PROFILE_ECO; break;
+	default: return -EOPNOTSUPP;
+	}
+	return 0;
+}
+
 static int
 acer_predator_v4_platform_profile_get(void *unused,
 				      enum platform_profile_option *profile)
@@ -2017,7 +2039,7 @@ acer_predator_v4_platform_profile_get(void *unused,
 	u8 tp;
 	int err;
 
-	err = ec_read(ACER_PREDATOR_V4_THERMAL_PROFILE_EC_OFFSET, &tp);
+	err = acer_get_thermal_profile(&tp);
 
 	if (err < 0)
 		return err;
@@ -2154,8 +2176,7 @@ static int acer_thermal_profile_change(void)
 		acpi_status status;
 
         /* Check Current Thermal Profile */
-		err = ec_read(ACER_PREDATOR_V4_THERMAL_PROFILE_EC_OFFSET,
-			      &current_tp);
+		err = acer_get_thermal_profile(&current_tp);
 
 		if (err < 0)
 			return err;
@@ -3153,8 +3174,7 @@ static struct power_states current_states = {
 static int acer_predator_state_update(int value){
 	u8 current_tp;
 	int tp;
-	int err = ec_read(ACER_PREDATOR_V4_THERMAL_PROFILE_EC_OFFSET,
-	      &current_tp);
+	int err = acer_get_thermal_profile(&current_tp);
 	if (err < 0)
 		return err;
 	switch (current_tp) {
