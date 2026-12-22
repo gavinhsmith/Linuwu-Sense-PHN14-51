@@ -20,6 +20,7 @@
 #include <linux/leds.h>
 #include <linux/platform_device.h>
 #include <linux/platform_profile.h>
+static enum platform_profile_option last_set_profile = PLATFORM_PROFILE_BALANCED;
 #include <linux/acpi.h>
 #include <linux/i8042.h>
 #include <linux/rfkill.h>
@@ -2014,6 +2015,8 @@ static int
 acer_predator_v4_platform_profile_get(void *unused,
 				      enum platform_profile_option *profile)
 {
+	*profile = last_set_profile;
+	return 0;
 	u8 tp;
 	int err;
 
@@ -2100,6 +2103,8 @@ acer_predator_v4_platform_profile_set(void *unused,
 
 	if (ACPI_FAILURE(status))
 		return -EIO;
+
+	last_set_profile = profile;
 
 	if (tp != ACER_PREDATOR_V4_THERMAL_PROFILE_TURBO_WMI)
 		last_non_turbo_profile = tp;
